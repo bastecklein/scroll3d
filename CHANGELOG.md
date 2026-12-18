@@ -22,6 +22,15 @@
   sprites, badges, fake lights and fog objects. The previous `||` let the
   default win, so callers could not make a sprite clickable or hoverable.
   Regression check: `node --test test/hit-testing.test.mjs`.
+- Sprite objects can now use a single-atlas sprite sheet: pass `frameColumns`,
+  optional `frameRows`, `frame`, and update `frame` through `updateObject`.
+  Frame selection is per object via a lightweight cloned texture sharing the
+  same GPU source, so one token animation uses one texture instead of one
+  texture per frame. A sprite `src` may also be a canvas, which creates a
+  `CanvasTexture` directly instead of going through a data URL. Sprites created
+  asynchronously also register for hit testing as soon as their mesh exists
+  rather than waiting for the retry. Regression check:
+  `node --test test/sprite-frame.test.mjs`.
 - Standalone bm models measure their shadow-culling radius after the object's
   scale has reached the baked child transforms. Characters no longer lose their
   body, arm and leg shadows at scales other than 1. Regression check:

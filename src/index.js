@@ -1397,6 +1397,18 @@ export class Scroll3dEngine {
             didChange = true;
         }
 
+        if(options.frame != undefined && object.type == "sprite" && isSpriteSheetObject(object)) {
+            const nextFrame = normalizeSpriteFrame(object, options.frame);
+
+            if(nextFrame != object.frame) {
+                object.frame = nextFrame;
+
+                if(object.mesh && object.mesh.material && object.mesh.material.map) {
+                    applySpriteFrameToTexture(object.mesh.material.map, object.frameColumns, object.frameRows, object.frame);
+                }
+            }
+        }
+
         if(options.animation != undefined && options.animation != object.animation) {
             object.animation = options.animation;
             didChange = true;
@@ -1546,9 +1558,34 @@ export class Scroll3dEngine {
 
         if(options.src != undefined && options.src != null) {
             if(object.type == "sprite") {
-                getSpriteMaterial(options.src, object.opacity, object.color,function(spriteMaterial) {
-                    object.mesh.material = spriteMaterial;
-                });
+                if(isSpriteSheetObject(object)) {
+                    getSpriteTexture(options.src, function(baseTexture) {
+                        if(object.isDisposed) {
+                            return;
+                        }
+
+                        const nextMaterial = createSpriteSheetMaterial(baseTexture, object.opacity, object.frameColumns, object.frameRows, object.frame);
+
+                        if(object.mesh) {
+                            if(object.mesh.material && object.mesh.material.map) {
+                                object.mesh.material.map.dispose();
+                            }
+
+                            object.mesh.material = nextMaterial;
+                        } else {
+                            setupSpriteObjectMesh(object, nextMaterial);
+                        }
+
+                        object.spriteSheetSource = baseTexture;
+                        object.spriteSheetOwned = true;
+                    });
+                } else {
+                    getSpriteMaterial(options.src, object.opacity, object.color,function(spriteMaterial) {
+                        if(!object.isDisposed && object.mesh) {
+                            object.mesh.material = spriteMaterial;
+                        }
+                    });
+                }
             }
         }
 
@@ -1662,6 +1699,12 @@ export class Scroll3dEngine {
 
         if(object.object) {
             removeObjectFromThree(instance, object.object, andDispose);
+        }
+
+        if(object.type == "sprite" && object.spriteSheetOwned && object.mesh && object.mesh.material && object.mesh.material.map) {
+            if(object.mesh.material.map.dispose) {
+                object.mesh.material.map.dispose();
+            }
         }
 
         if(object.mesh) {
@@ -4278,6 +4321,11 @@ class WorldObject {
         this.subType = options.subType || null;
         this.animation = options.animation || null;
         this.rot = options.rot || 0;
+        this.frame = Math.floor(Number(options.frame) || 0);
+        this.frameColumns = Math.max(1, Math.floor(Number(options.frameColumns) || 1));
+        this.frameRows = Math.max(1, Math.floor(Number(options.frameRows) || 1));
+        this.spriteSheetSource = null;
+        this.spriteSheetOwned = false;
         this.width = options.width || 1;
         this.height = options.height || 1;
         this.rawTallness = 2;
@@ -6332,7 +6380,123 @@ function createBadgeSprite(canvas, scale) {
     return sprite;
 }
 
+function isSpriteSheetObject(obj) {
+    return obj && obj.type == "sprite" && (obj.frameColumns > 1 || obj.frameRows > 1);
+}
+
+function normalizeSpriteFrame(obj, frame) {
+    const total = Math.max(1, obj.frameColumns * obj.frameRows);
+    let value = Math.floor(Number(frame) || 0);
+
+    value = value % total;
+
+    if(value < 0) {
+        value += total;
+    }
+
+    return value;
+}
+
+function applySpriteFrameToTexture(texture, columns, rows, frame) {
+    if(!texture) {
+        return;
+    }
+
+    const total = columns * rows;
+    let value = Math.floor(Number(frame) || 0) % total;
+
+    if(value < 0) {
+        value += total;
+    }
+
+    const column = value % columns;
+    const row = Math.floor(value / columns);
+
+    texture.repeat.set(1 / columns, 1 / rows);
+    texture.offset.set(column / columns, 1 - ((row + 1) / rows));
+}
+
+function createSpriteFrameTexture(baseTexture, columns, rows, frame) {
+    const texture = new Texture();
+
+    texture.source = baseTexture.source;
+    texture.mipmaps = baseTexture.mipmaps.slice(0);
+    texture.mapping = baseTexture.mapping;
+    texture.channel = baseTexture.channel;
+    texture.wrapS = baseTexture.wrapS;
+    texture.wrapT = baseTexture.wrapT;
+    texture.magFilter = baseTexture.magFilter;
+    texture.minFilter = baseTexture.minFilter;
+    texture.anisotropy = baseTexture.anisotropy;
+    texture.format = baseTexture.format;
+    texture.internalFormat = baseTexture.internalFormat;
+    texture.type = baseTexture.type;
+    texture.normalized = baseTexture.normalized;
+    texture.generateMipmaps = baseTexture.generateMipmaps;
+    texture.mipmapsAutoUpdate = baseTexture.mipmapsAutoUpdate;
+    texture.premultiplyAlpha = baseTexture.premultiplyAlpha;
+    texture.flipY = baseTexture.flipY;
+    texture.unpackAlignment = baseTexture.unpackAlignment;
+    texture.colorSpace = baseTexture.colorSpace;
+    texture.version = 1;
+
+    applySpriteFrameToTexture(texture, columns, rows, frame);
+
+    return texture;
+}
+
+function createSpriteSheetMaterial(baseTexture, opacity, columns, rows, frame) {
+    const matOptions = {
+        map: createSpriteFrameTexture(baseTexture, columns, rows, frame),
+        depthWrite: true,
+        transparent: true
+    };
+
+    if(opacity != 1) {
+        matOptions.opacity = opacity;
+    }
+
+    return new SpriteMaterial(matOptions);
+}
+
+function setupSpriteObjectMesh(obj, spriteMaterial) {
+    if(!obj.mesh) {
+        obj.mesh = new Sprite(spriteMaterial);
+
+        if(obj.scale != 1) {
+            obj.mesh.scale.set((obj.width / obj.height) * obj.scale, obj.scale, obj.scale);
+        }
+
+        obj.object.add(obj.mesh);
+
+        normalizeObjectPosition(obj);
+
+        if(obj.instance && !obj.notHittable) {
+            addObjToHittest(obj.instance, obj, 0);
+        }
+    } else {
+        obj.mesh.material = spriteMaterial;
+    }
+}
+
 function initSpriteObject(obj) {
+    if(isSpriteSheetObject(obj)) {
+        obj.frame = normalizeSpriteFrame(obj, obj.frame);
+
+        getSpriteTexture(obj.src, function(baseTexture) {
+            if(obj.isDisposed) {
+                return;
+            }
+
+            obj.spriteSheetSource = baseTexture;
+            obj.spriteSheetOwned = true;
+
+            setupSpriteObjectMesh(obj, createSpriteSheetMaterial(baseTexture, obj.opacity, obj.frameColumns, obj.frameRows, obj.frame));
+        });
+
+        return;
+    }
+
     const sGeoName = obj.width + "x" + obj.height;
 
     let geometry = null;
@@ -6345,15 +6509,11 @@ function initSpriteObject(obj) {
     }
 
     getSpriteMaterial(obj.src, obj.opacity, obj.color, function(spriteMaterial) {
-        obj.mesh = new Sprite(spriteMaterial);
-
-        if(obj.scale != 1) {
-            obj.mesh.scale.set((obj.width / obj.height) * obj.scale, obj.scale, obj.scale);
+        if(obj.isDisposed) {
+            return;
         }
 
-        obj.object.add(obj.mesh);
-
-        normalizeObjectPosition(obj);
+        setupSpriteObjectMesh(obj, spriteMaterial);
     });
 }
 
@@ -6698,6 +6858,63 @@ function getMaterial(color, opacity, texture, useBasic, emissive, metal, env, tx
     commonMaterials[matName] = mat;
 
     return mat;
+}
+
+const pendingSpriteTextures = {};
+const canvasSpriteTextures = new WeakMap();
+
+function getSpriteTexture(src, callback) {
+    if(typeof src !== "string") {
+        if(canvasSpriteTextures.has(src)) {
+            callback(canvasSpriteTextures.get(src));
+            return;
+        }
+
+        const canvasTexture = new CanvasTexture(src);
+        canvasTexture.magFilter = NearestFilter;
+        canvasTexture.minFilter = NearestFilter;
+        canvasTexture.colorSpace = USE_COLORSPACE;
+
+        canvasSpriteTextures.set(src, canvasTexture);
+        callback(canvasTexture);
+        return;
+    }
+
+    let txNme = src;
+
+    if(src.length > 200) {
+        txNme = hash(src);
+    }
+
+    if(commonSpriteTextures[txNme]) {
+        callback(commonSpriteTextures[txNme]);
+        return;
+    }
+
+    if(pendingSpriteTextures[txNme]) {
+        pendingSpriteTextures[txNme].push(callback);
+        return;
+    }
+
+    pendingSpriteTextures[txNme] = [callback];
+
+    TEXTURE_LOADER.load(src, function(tx) {
+        tx.needsUpdate = true;
+
+        tx.magFilter = NearestFilter;
+        tx.minFilter = NearestFilter;
+
+        tx.colorSpace = USE_COLORSPACE;
+
+        commonSpriteTextures[txNme] = tx;
+
+        const callbacks = pendingSpriteTextures[txNme] || [];
+        delete pendingSpriteTextures[txNme];
+
+        for(let i = 0; i < callbacks.length; i++) {
+            callbacks[i](tx);
+        }
+    });
 }
 
 function getSpriteMaterial(src,opacity,color,callback) {
