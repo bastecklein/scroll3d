@@ -18,6 +18,10 @@
 - Hit-test registration ignores disposed objects and its delayed retry no longer
   resurrects a removed mesh. Removal also clears every occurrence of a mesh or
   object from the hit-test list, so a stale entry cannot swallow clicks.
+- An explicit `notHittable: false` now overrides the default no-hit flag for
+  sprites, badges, fake lights and fog objects. The previous `||` let the
+  default win, so callers could not make a sprite clickable or hoverable.
+  Regression check: `node --test test/hit-testing.test.mjs`.
 - Standalone bm models measure their shadow-culling radius after the object's
   scale has reached the baked child transforms. Characters no longer lose their
   body, arm and leg shadows at scales other than 1. Regression check:

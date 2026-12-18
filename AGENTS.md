@@ -21,6 +21,16 @@ Do not infer what this project is from the folder name, or from this file alone.
 
 If these files contradict each other, say so instead of silently picking one.
 
+## Team playbooks
+
+Recurring procedures live in `../_utility/playbooks/` when the parent folder is
+present: `release.md` for shipping a version, `migrate-legacy-app.md` for moving
+an app off the legacy system. Read the relevant one before starting that kind of
+work — it carries the steps this file does not.
+
+If the parent folder is not present (a standalone clone), follow `README.md` and
+ask rather than guessing at a procedure.
+
 ## If the docs are still placeholders, this is a new project
 
 Check this before starting work, because it changes what you should do next.

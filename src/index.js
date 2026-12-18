@@ -4255,6 +4255,10 @@ export class Scroll3dEngine {
     }
 }
 
+function resolveNotHittable(options, defNoHit) {
+    return options && options.notHittable !== undefined ? options.notHittable : defNoHit;
+}
+
 class WorldObject {
     constructor(options) {
         this.id = options.useId || guid();
@@ -4302,7 +4306,7 @@ class WorldObject {
             defNoHit = true;
         }
 
-        this.notHittable = options.notHittable || defNoHit;
+        this.notHittable = resolveNotHittable(options, defNoHit);
         this.texture = options.texture || null;
         this.points = options.points || [];
         this.dashed = options.dashed || false;
