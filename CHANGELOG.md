@@ -2,6 +2,10 @@
 
 ## Unreleased - 2026-12-23
 
+### Added
+
+- `setFrameRateLimit(fps)` caps scene updates and drawing; 0 removes the cap.
+
 ### Changed
 
 - `setWater(color, zPos)` (deprecated) now draws the same plane as

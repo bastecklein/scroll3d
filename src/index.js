@@ -1036,6 +1036,7 @@ export class Scroll3dEngine {
         this.maxPhi = MAX_PHI;
 
         this.lastRAF = null;
+        this.frameRateLimit = 0;
         this.curDelta = 1;
         this.curFPS = TARGET_FPS;
         this.lastFPS = [TARGET_FPS];
@@ -3500,6 +3501,15 @@ export class Scroll3dEngine {
 
     setRotationLock(lock) {
         this.rotationLock = lock;
+    }
+
+    /**
+     * Cap how often the scene is updated and drawn. 0 removes the cap.
+     * Ignored during VR sessions.
+     */
+    setFrameRateLimit(fps) {
+        this.frameRateLimit = fps > 0 ? fps : 0;
+        this.lastFPS = [];
     }
 
     setRenderScale(scale) {
@@ -10360,6 +10370,12 @@ function handleInstanceRender(instance, t) {
     }
 
     const elapsed = t - instance.lastRAF;
+
+    // the margin keeps display timing jitter from dropping an extra frame
+    if(instance.frameRateLimit && !instance.vrSession && elapsed < (1000 / instance.frameRateLimit) - 2) {
+        return;
+    }
+
     instance.lastRAF = t;
 
     instance.curDelta = elapsed / TARGET_DELTA;
@@ -10491,7 +10507,7 @@ function handleInstanceRender(instance, t) {
     const isMobile = /Android|webOS|iPhone|iPad|iPod|BlackBerry|IEMobile|Opera Mini/i.test(navigator.userAgent);
     
     // Skip rendering if FPS is low and nothing critical has changed
-    if (isMobile && instance.curFPS < 30 && !instance.shouldRender) {
+    if (isMobile && !instance.frameRateLimit && instance.curFPS < 30 && !instance.shouldRender) {
         return;
     }
     
@@ -10501,19 +10517,19 @@ function handleInstanceRender(instance, t) {
     if(instance.edgeScrolling && instance.edgeScrollDir) {
 
         if(instance.edgeScrollDir == "top") {
-            conductPan(instance, 0, -EDGE_SCROLLING_SPEED);
+            conductPan(instance, 0, -EDGE_SCROLLING_SPEED * frameScale(instance));
         }
 
         if(instance.edgeScrollDir == "left") {
-            conductPan(instance, -EDGE_SCROLLING_SPEED, 0);
+            conductPan(instance, -EDGE_SCROLLING_SPEED * frameScale(instance), 0);
         }
 
         if(instance.edgeScrollDir == "bottom") {
-            conductPan(instance, 0, EDGE_SCROLLING_SPEED);
+            conductPan(instance, 0, EDGE_SCROLLING_SPEED * frameScale(instance));
         }
 
         if(instance.edgeScrollDir == "right") {
-            conductPan(instance, EDGE_SCROLLING_SPEED, 0);
+            conductPan(instance, EDGE_SCROLLING_SPEED * frameScale(instance), 0);
         }
     }
     
@@ -11055,6 +11071,11 @@ function processSpecialParticleSystem(system,timeElapsed,instance) {
     }
 }
 
+// per-frame camera speeds were tuned uncapped; keep them steady under a frame cap
+function frameScale(instance) {
+    return instance.frameRateLimit ? instance.curDelta : 1;
+}
+
 function handleInstanceGamepadScrolling(instance) {
     let zoomax = null;
     let rotax = null;
@@ -11099,7 +11120,7 @@ function handleInstanceGamepadScrolling(instance) {
     }
 
     if(!instance.vrSession && rotax) {
-        instance.theta -= rotax * 4;
+        instance.theta -= rotax * 4 * frameScale(instance);
 
         if(instance.theta > 720) {
             instance.theta = instance.theta - 720;
@@ -11113,7 +11134,7 @@ function handleInstanceGamepadScrolling(instance) {
     }
 
     if(panAxX || panAxY) {
-        conductPan(instance, panAxX * 5, panAxY * 5);
+        conductPan(instance, panAxX * 5 * frameScale(instance), panAxY * 5 * frameScale(instance));
 
         let padClassic = true;
 
@@ -11132,7 +11153,7 @@ function handleInstanceGamepadScrolling(instance) {
     }
 
     if(zoomax) {
-        doZoom(instance, zoomax);
+        doZoom(instance, zoomax * frameScale(instance));
     }
 }
 
