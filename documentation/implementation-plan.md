@@ -41,17 +41,12 @@ Milestone 3.
 
 ## What is true today (so the plan is not read as a blank slate)
 
-- `setWater(color, zPos)` builds a `Refractor` on a `PlaneGeometry(64, 64)` — 32
-  tiles — anchored to the camera. Two problems, both measured: it is far too
-  small for a large world, and it **does not draw water at all at any height**
-  (a 480-tile world painted black over 67% of the frame at the engine's own
-  level, and never lifting the blue fraction above the no-plane baseline).
-  Whether it is constructed is also a race, because its trigger lives inside
-  `doWorkCanvasChunk` and fires only when a chunk is re-added.
+- `setWater(color, zPos)` is a deprecated wrapper around `setSimpleWater`. It
+  draws nothing without a water texture.
 - `setSimpleWater(options)` is a plain `ShaderMaterial` mesh, also a single
   camera-relative plane. It does draw water, and it is **unlit**: its fragment
   shader has no lighting term at all, which is why it reads as too bright and
-  unresponsive to the scene. It also keeps a `Refractor`-free but absolute
+  unresponsive to the scene. It also keeps an absolute
   position and cannot follow the camera by itself.
 - **The two chunk paths disagree about water geometry, and this is the
   load-bearing fact for the whole plan.** The **legacy** path already collects

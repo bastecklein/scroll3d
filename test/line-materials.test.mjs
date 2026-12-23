@@ -27,7 +27,7 @@ const lifecycle = runInNewContext([
     "({ initLineObject, removeObjectFromThree, clearAllObjects })"
 ].join("\n"), {
     BufferAttribute, BufferGeometry, DoubleSide, Mesh, MeshBasicMaterial,
-    Object3D, Shape, Vector2, LineMaterial, LineSegments2, LineSegmentsGeometry,
+    Object3D, Shape, Vector2, LineMaterial, LineSegments2, LineSegmentsGeometry, Float32Array,
     removeObjFromHittest() {},
     disposeBMInstanceBatches() {},
     clearOrientationViewer() {}

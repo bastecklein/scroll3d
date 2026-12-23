@@ -558,3 +558,19 @@ removing the Points from the scene, orphaning them entirely.
 **Verified:** `node --test test/*.test.mjs` (19 passing), including a new
 `test/particle-system-lifecycle.test.mjs` for direct clearing, double clearing and the
 `clearAllObjects` path. Not measured on a phone.
+
+## 2026-12-23 — `setWater` draws the simple water plane, because three.js removed `Refractor`
+
+**Decided:** `setWater` stays public and now delegates to `setSimpleWater`. The
+post-processor's final `GammaCorrectionShader` pass is replaced by `OutputPass`.
+
+**Why:** three.js 0.188 removed `Refractor`, `WaterRefractionShader` and
+`GammaCorrectionShader`, so every consumer that updated its dependencies failed to
+build. The 2026-10-06 decision keeps the old water entry points as wrappers, so
+`setWater` was not removed or turned into a no-op. Copying `Refractor` into this
+package was rejected: the plane it drew was already measured as broken.
+
+**Why `OutputPass` is safe here:** it also applies the renderer's tone mapping,
+which this engine never sets. A headless Chromium (SwiftShader) capture of the
+chunk water scene gave near-identical average colour on 0.186.1 before the change
+and 0.188.0 after it. Not checked on a phone or with a real GPU.

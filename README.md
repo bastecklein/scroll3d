@@ -92,7 +92,7 @@ engine.setLiquidType("water", {
 
 `engine.setChunkWaterMode(mode)` changes the mode for newly built chunks. Re-add existing chunks after changing it. Use `setDefaultWaterOpacity` and `setDefaultWaterColor` for simple water: the colour is used for a tile whose payload names a texture rather than a colour (a payload that carries colours keeps per-tile colours), and the opacity is the surface's. Use the liquid definition's `opacity` for shader water. Shader water receives tile-local UVs and shoreline masks in both chunk paths.
 
-The global-plane APIs `setWater` and `setSimpleWater` are deprecated but retained for compatibility. New applications should use chunk water; no plane is created by either chunk path.
+The global-plane APIs `setWater` and `setSimpleWater` are deprecated but retained for compatibility; `setWater` is a wrapper around `setSimpleWater`. New applications should use chunk water; no plane is created by either chunk path.
 
 Browser regression check: build the engine, serve `tools/water-chunk-check.html` with the bundle at `/scroll3d.js` and My Empire's texture at `/images/waterdudv.jpg`, and call `checkWater(chunkMode, chunkWaterMode)` for each legacy/canvas and simple/shader combination.
 

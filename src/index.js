@@ -84,8 +84,6 @@ import {
 } from "three";
 
 import { XRControllerModelFactory } from "three/addons/webxr/XRControllerModelFactory.js";
-import { Refractor } from "three/examples/jsm/objects/Refractor.js";
-import { WaterRefractionShader } from "three/addons/shaders/WaterRefractionShader.js";
 import { AnaglyphEffect } from "three/addons/effects/AnaglyphEffect.js";
 import { EffectComposer } from "three/examples/jsm/postprocessing/EffectComposer.js";
 import { RenderPass } from "three/examples/jsm/postprocessing/RenderPass.js";
@@ -93,7 +91,7 @@ import { BokehPass } from "three/examples/jsm/postprocessing/BokehPass.js";
 import { FilmPass } from "three/examples/jsm/postprocessing/FilmPass.js";
 import { ShaderPass } from "three/examples/jsm/postprocessing/ShaderPass.js";
 import { OutlinePass } from "three/examples/jsm/postprocessing/OutlinePass.js";
-import { GammaCorrectionShader } from "three/addons/shaders/GammaCorrectionShader.js";
+import { OutputPass } from "three/addons/postprocessing/OutputPass.js";
 import { LineSegments2 } from "three/examples/jsm/lines/LineSegments2.js";
 import { LineSegmentsGeometry } from "three/examples/jsm/lines/LineSegmentsGeometry.js";
 import { LineMaterial } from "three/examples/jsm/lines/LineMaterial.js";
@@ -1734,76 +1732,20 @@ export class Scroll3dEngine {
 
     /** @deprecated Use chunkWaterMode and setLiquidType for per-chunk water. */
     setWater(color, zPos = 0.6) {
-
-        if(this.waterPlane) {
-            removeFromArray(this.hitTestObjects, this.waterPlane);
-
-            this.scene.remove(this.waterPlane);
-            this.waterPlane.geometry.dispose();
-            this.waterPlane.material.dispose();
-            this.waterPlane = null;
-        }
-
-        if(!color) {
+        if(!color || (!this.waterTexture && !this.waterTextureUrl)) {
+            this.setSimpleWater(null);
             return;
         }
 
         if(!this.waterTexture) {
-            if(this.waterTextureUrl) {
-                this.waterTexture = TEXTURE_LOADER.load(this.waterTextureUrl);
-                this.waterTexture.wrapS = this.waterTexture.wrapT = RepeatWrapping; 
-                this.waterTexture.colorSpace = USE_COLORSPACE;
-            } else {
-                return;
-            }
+            this.setWaterTexture(this.waterTextureUrl);
         }
 
-        this.waterPosition = zPos;
-
-        if(!this.waterGeometry) {
-            this.waterGeometry = new PlaneGeometry(64, 64);
-        }
-
-        this.waterPlane = new Refractor(this.waterGeometry, {
-            color: color,
-            textureWidth: 1024, 
-            textureHeight: 1024,
-            shader: WaterRefractionShader,
-            depthTest: true,
-            depthWrite: false,
-            clipBias: 0.003
+        this.setSimpleWater({
+            deepColor: color,
+            shallowColor: color,
+            position: { z: zPos }
         });
-
-
-        this.waterPlane.material.uniforms.tDudv.value = this.waterTexture;
-
-        this.waterPlane.position.set(this.centerPosition.x * 2, zPos * 2, this.centerPosition.y);
-        this.waterPlane.rotation.x = - π * 0.5;
-
-        // Ensure offscreen pass clears and isn't affected by XR/composer state
-        try {
-            const originalBeforeRender = this.waterPlane.onBeforeRender;
-            this.waterPlane.onBeforeRender = (renderer, scene, camera, geometry, material, group) => {
-                const prevAutoClear = renderer.autoClear;
-                const wasXrEnabled = renderer.xr && renderer.xr.enabled;
-                // force clear for refractor render target and disable XR
-                renderer.autoClear = true;
-                if (wasXrEnabled) {
-                    renderer.xr.enabled = false;
-                }
-                try {
-                    originalBeforeRender.call(this.waterPlane, renderer, scene, camera, geometry, material, group);
-                } finally {
-                    if (wasXrEnabled) {
-                        renderer.xr.enabled = true;
-                    }
-                    renderer.autoClear = prevAutoClear;
-                }
-            };
-        } catch(e) { /* noop safeguard */ }
-
-        this.scene.add(this.waterPlane);
-        this.hitTestObjects.push(this.waterPlane);
     }
 
     /**
@@ -8665,8 +8607,7 @@ function initPostProcessor(instance) {
         composer.addPass(instance.postprocessor.film, 1);
     }
 
-    const gammaCorrection = new ShaderPass(GammaCorrectionShader);
-    composer.addPass(gammaCorrection);
+    composer.addPass(new OutputPass());
     
     setInstanceSize(instance);
 

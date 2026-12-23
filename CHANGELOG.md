@@ -1,9 +1,19 @@
 # scroll3d changelog
 
-## Unreleased - 2026-10-20
+## Unreleased - 2026-12-23
+
+### Changed
+
+- `setWater(color, zPos)` (deprecated) now draws the same plane as
+  `setSimpleWater` instead of a three.js `Refractor`. It is still a no-op without
+  a water texture.
+- The post-processor ends with three's `OutputPass` instead of
+  `GammaCorrectionShader`.
 
 ### Fixed
 
+- Builds against three.js 0.188, which removed `Refractor`,
+  `WaterRefractionShader` and `GammaCorrectionShader`.
 - Cache outline, line and tile-fill materials per engine instance. Rebuilding a
   placement preview no longer disposes cached GPU programs and recompiles them on
   the next frame. Geometry is still released on removal; cached materials are
